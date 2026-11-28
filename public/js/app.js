@@ -5,6 +5,11 @@ const $ = (selector) => document.querySelector(selector);
 const state = { era: 'joseon', self: null, friend: null, busy: false };
 const captures = [];
 
+function scrollToElement(target) {
+  const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  target.scrollIntoView({ behavior: reduceMotion ? 'auto' : 'smooth', block: 'start' });
+}
+
 function element(tag, text, className) {
   const node = document.createElement(tag);
   if (text !== undefined) node.textContent = text;
@@ -173,7 +178,7 @@ function makeCapture(container, kind) {
     }
     renderResults();
     message('이야기를 만들었습니다. 같은 사진의 얼굴 비율은 현재 페이지에서 다시 사용할 수 있어요.');
-    (kind === 'self' ? $('#result') : $('#friend-result')).scrollIntoView({ behavior: 'smooth', block: 'start' });
+    scrollToElement(kind === 'self' ? $('#result') : $('#friend-result'));
   }
 
   take.addEventListener('click', async () => {
@@ -236,6 +241,6 @@ $('#reset').addEventListener('click', () => {
     capture.update();
   }
   renderResults();
-  $('#capture-heading').scrollIntoView({ behavior: 'smooth', block: 'start' });
+  scrollToElement($('#capture-heading'));
 });
 window.addEventListener('pagehide', () => captures.forEach((capture) => capture.closeCamera()));

@@ -3,66 +3,78 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="description" content="얼굴을 이야기의 소재로 삼</head>아 다른 시대의 가상 인물을 만나는 곳, Facetory">
-  <title>Facetory — 얼굴로 시작하는 다른 삶</title>
+  <meta name="description" content="얼굴을 이야기의 소재로 삼아 다른 시대의 가상 인물을 만나는 곳, Facetory">
+  <title>Facetory — 다른 시대의 나</title>
   <link rel="stylesheet" href="/css/style.css">
   <script type="module" src="/js/app.js"></script>
 </head>
 <body>
   <header class="site-header">
-    <a class="brand" href="/">Facetory</a>
-    <p class="header-note">얼굴 한 장에서 시작하는 이야기</p>
+    <a class="brand" href="/" aria-label="Facetory 홈"><span class="brand-mark" aria-hidden="true">f</span>facetory</a>
+    <span class="header-note">얼굴에서 시작하는 가상의 일대기</span>
   </header>
+
   <main>
     <section class="hero" aria-labelledby="intro-title">
-      <p class="eyebrow">A LIFE, IMAGINED</p>
-      <h1 id="intro-title">다른 시대에 태어났다면,<br>어떤 삶을 살았을까요?</h1>
-      <p class="lead">한 장의 얼굴을 이야기의 씨앗으로 삼아 보세요. 시대를 고르면 그곳에서 살아갈 한 사람의 일생이 펼쳐집니다.</p>
-      <p class="notice"><strong>이것은 관상 이야기이지 실제 운세나 판단이 아닙니다.</strong> 기질, 건강, 수명, IQ, 재산을 포함한 모든 결과는 가상 인물의 설정입니다. 얼굴로 사람의 성격이나 능력, 미래를 알 수 없습니다.</p>
+      <div class="hero-title">
+        <p class="hero-kicker">다른 시대의 나</p>
+        <h1 id="intro-title">한 얼굴,<br>다섯 개의 삶.</h1>
+      </div>
+      <div class="hero-copy">
+        <p>시대를 고르고 얼굴을 비춰 주세요. 같은 얼굴에서 출발해도, 살아가는 시대에 따라 이야기는 달라집니다.</p>
+        <p class="fiction-note">이 서비스의 인물과 수치는 모두 허구입니다. 얼굴로 실제 사람의 성격, 능력, 건강이나 미래를 판단할 수 없습니다.</p>
+      </div>
     </section>
 
-    <section class="step" aria-labelledby="era-heading">
-      <div class="step-heading"><span class="step-number">01</span><div><h2 id="era-heading">어느 시대에서 시작할까요?</h2><p>시대는 인물이 태어난 때를 기준으로 합니다. 나중에 바꿀 수도 있어요.</p></div></div>
-      <div class="era-grid" id="era-options" role="radiogroup" aria-labelledby="era-heading"></div>
-    </section>
+    <div class="workbench">
+      <section class="era-section" aria-labelledby="era-heading">
+        <div class="section-heading"><div><p class="section-label">먼저, 태어날 시대를</p><h2 id="era-heading">어디에서 시작할까요?</h2></div><span class="section-hint">하나 선택</span></div>
+        <div class="era-grid" id="era-options" role="radiogroup" aria-labelledby="era-heading"></div>
+        <p class="under-note">같은 얼굴로 시대를 바꾸어 다시 읽을 수 있어요.</p>
+      </section>
 
-    <section class="step" aria-labelledby="capture-heading">
-      <div class="step-heading"><span class="step-number">02</span><div><h2 id="capture-heading">이야기의 얼굴을 남겨 주세요</h2><p>얼굴이 하나만 보이는 밝은 정면 사진이 좋아요.</p></div></div>
-      <p class="notice">사진과 얼굴 비율은 이 브라우저에서만 처리하며 서버에 전송하거나 저장하지 않습니다. 얼굴 비율은 페이지를 닫거나 처음부터 시작하면 사라집니다. 얼굴 인식 코드와 모델을 불러올 때 외부 서버(jsDelivr, Google)에 접속합니다.</p>
-      <div id="self-capture"></div>
-    </section>
+      <section class="capture-section" aria-labelledby="capture-heading">
+        <div class="section-heading"><div><p class="section-label">이제, 이야기의 소재를</p><h2 id="capture-heading">얼굴을 보여 주세요</h2></div></div>
+        <p class="section-intro">밝은 곳에서 얼굴 하나가 잘 보이는 정면 사진을 준비해 주세요.</p>
+        <div id="self-capture"></div>
+        <details class="privacy-details">
+          <summary>사진은 어떻게 처리하나요?</summary>
+          <p>사진과 얼굴 비율은 이 브라우저에서만 처리하며 서버에 전송하거나 저장하지 않습니다. 얼굴 비율은 페이지를 닫거나 처음부터 시작하면 사라집니다.</p>
+          <p>얼굴 인식 코드와 모델을 불러올 때 외부 서버(jsDelivr, Google)에 접속합니다.</p>
+        </details>
+      </section>
+    </div>
 
     <section class="result" id="result" aria-labelledby="result-heading" hidden>
-      <div class="result-header"><div><p class="eyebrow">YOUR OTHER LIFE</p><h2 id="result-heading">이 얼굴로 만든 가상 인물의 일대기</h2><p class="result-name" id="person-name"></p><p id="person-occupation"></p></div><span class="result-tag" id="person-era"></span></div>
-      <p>시대를 바꿔도 같은 얼굴에서 정한 기질은 이어집니다. 아래의 모든 내용은 허구입니다.</p>
+      <div class="result-topline"><span>이 얼굴로 만든 가상 인물의 일대기</span><a href="#era-heading">시대 바꾸기</a></div>
+      <header class="result-header"><div><span class="result-tag" id="person-era"></span><h2 id="result-heading"><span class="visually-hidden">가상 인물 </span><span id="person-name"></span></h2><p id="person-occupation"></p></div><p class="result-explainer">다른 시대에도 이어지는 기질을 가지고<br>이곳에서 태어난 한 사람의 이야기입니다.</p></header>
+      <h3 class="facts-heading">인물에 관하여</h3>
       <dl class="fact-grid" id="facts"></dl>
-      <h3>삶의 발자취</h3>
-      <p>출생부터 마지막까지, 사건이 이어지는 순서입니다.</p>
-      <ol class="timeline" id="timeline"></ol>
-      <h3>한 편의 일대기</h3>
-      <div class="story-text" id="story"></div>
-      <div class="actions"><button type="button" class="button button-quiet" id="reset">처음부터 시작하기</button></div>
+      <div class="result-columns">
+        <section aria-labelledby="timeline-heading"><h3 id="timeline-heading">삶의 발자취</h3><p class="under-note">출생부터 마지막까지의 주요 장면</p><ol class="timeline" id="timeline"></ol></section>
+        <section aria-labelledby="story-heading"><h3 id="story-heading">한 편의 일대기</h3><div class="story-text" id="story"></div></section>
+      </div>
+      <div class="result-actions"><button type="button" class="button button-quiet" id="reset">처음부터 시작하기</button></div>
     </section>
 
     <section class="friend-section" id="friend-section" aria-labelledby="friend-heading" hidden>
-      <div class="step-heading"><span class="step-number">03</span><div><h2 id="friend-heading">친구와 함께라면</h2><p>같은 시대에 놓인 두 사람이 만나 함께 겪는 이야기를 만들어 보세요.</p></div></div>
-      <p class="notice">친구가 직접 촬영하거나 사진 사용에 동의한 경우에만 진행해 주세요. 친구의 사진과 얼굴 비율도 서버에 전송하거나 저장하지 않습니다.</p>
+      <div class="friend-intro"><div><p class="section-label">또 하나의 얼굴</p><h2 id="friend-heading">친구와 같은 시대에<br>살았다면?</h2></div><p>친구의 얼굴을 더하면 두 사람이 어디서 만나 무엇을 함께 겪었는지 읽을 수 있어요.</p></div>
+      <p class="friend-notice">친구가 직접 촬영하거나 사진 사용에 동의한 경우에만 진행해 주세요. 사진과 얼굴 비율은 서버에 전송하거나 저장하지 않습니다.</p>
       <div id="friend-capture"></div>
       <div class="friend-result" id="friend-result" aria-live="polite" hidden></div>
     </section>
   </main>
-  <footer>Facetory · 얼굴은 이야기의 소재일 뿐, 사람을 판단하는 기준이 아닙니다.</footer>
+  <footer><span class="footer-brand">facetory</span><span>얼굴은 이야기의 소재일 뿐, 사람을 판단하는 기준이 아닙니다.</span></footer>
 
   <template id="capture-template">
     <div class="capture-grid">
-      <div class="capture-card">
-        <div class="camera-frame"><video autoplay playsinline muted hidden></video><div class="camera-placeholder">카메라를 켜면 여기에 화면이 나타납니다.</div></div>
-        <div class="actions"><button type="button" class="button button-secondary" data-action="start">카메라 켜기</button><button type="button" class="button button-primary" data-action="capture" disabled>촬영하고 이야기 만들기</button><button type="button" class="button button-quiet" data-action="stop" disabled>카메라 끄기</button></div>
+      <div class="capture-card camera-card">
+        <div class="camera-frame"><video autoplay playsinline muted hidden></video><div class="camera-placeholder"><span class="camera-symbol" aria-hidden="true"></span><span>카메라를 켜면<br>여기에 화면이 나타나요.</span></div></div>
+        <div class="actions"><button type="button" class="button button-primary" data-action="start">카메라 켜기</button><button type="button" class="button button-primary" data-action="capture" disabled>촬영하고 이야기 만들기</button><button type="button" class="button button-quiet" data-action="stop" disabled>카메라 끄기</button></div>
       </div>
-      <div class="capture-card">
-        <h3>사진으로 시작하기</h3>
-        <p>카메라 대신 기기에 있는 사진을 선택할 수 있습니다.</p>
-        <label>사진 선택 <input type="file" accept="image/*" data-action="file"></label>
+      <div class="capture-card upload-card">
+        <div><h3>가지고 있는 사진으로</h3><p>카메라 대신 사진을 선택해도 좋아요.</p></div>
+        <label class="file-input-label">사진 선택 <input type="file" accept="image/*" data-action="file"></label>
       </div>
     </div>
     <p class="status" role="status" aria-live="polite">동의한 뒤 카메라를 켜거나 사진을 선택해 주세요.</p>
