@@ -36,11 +36,8 @@
       <section class="capture-section" aria-labelledby="capture-heading">
         <div class="section-heading"><div><p class="section-label">이제, 이야기의 소재를</p><h2 id="capture-heading">얼굴을 보여 주세요</h2></div></div>
         <p class="section-intro">밝은 곳에서 얼굴 하나가 잘 보이는 정면 사진을 준비해 주세요.</p>
+        <label class="friend-switch"><input type="checkbox" id="include-friend" aria-controls="friend-section"> 친구와 함께 쓰기</label>
         <div id="self-capture"></div>
-        <div class="actions" id="self-actions" hidden>
-          <button type="button" class="button button-primary" id="write-era">선택한 시대의 이야기 만들기</button>
-          <button type="button" class="button button-quiet" id="reset">처음부터 시작하기</button>
-        </div>
         <details class="privacy-details">
           <summary>사진은 어떻게 처리하나요?</summary>
           <p>브라우저가 사진과 얼굴 비율을 처리해 창작 단서를 고릅니다. 서버에는 창작 단서와 선택한 시대가 전달됩니다. 단서와 이야기 결과는 지금 열린 페이지에서 다시 읽을 수 있어요.</p>
@@ -49,13 +46,32 @@
       </section>
     </div>
 
+    <section class="friend-section" id="friend-section" aria-labelledby="friend-heading" hidden>
+      <div class="friend-intro">
+        <h2 id="friend-heading">친구 얼굴을 더해 주세요</h2>
+        <p>두 얼굴이 준비되면 두 사람이 같은 시대에서 만나 서로의 삶을 바꾸는 일대기를 만들어요.</p>
+      </div>
+      <div id="friend-capture"></div>
+    </section>
+
+    <div class="actions story-actions" id="story-actions" hidden>
+      <button type="button" class="button button-primary" id="write-era">선택한 시대의 이야기 만들기</button>
+      <button type="button" class="button button-quiet" id="reset">처음부터 시작하기</button>
+    </div>
+
     <section class="result" id="result" aria-labelledby="story-title" hidden>
-      <div class="result-topline"><span>이 얼굴로 만든 가상 인물의 일대기</span><a href="#era-heading">시대 바꾸기</a></div>
+      <div class="result-topline">
+        <span id="result-kind"></span>
+        <div class="result-links">
+          <button type="button" class="button button-quiet" id="add-friend" hidden>친구 넣어 다시 쓰기</button>
+          <a href="#era-heading">시대 바꾸기</a>
+        </div>
+      </div>
       <div class="reader">
         <header class="result-header">
           <span class="result-tag" id="person-era"></span>
           <h2 id="story-title"></h2>
-          <p id="person-credit"></p>
+          <div class="person-credit" id="person-credit"></div>
         </header>
         <details class="story-details">
           <summary>생애 연표</summary>
@@ -64,12 +80,11 @@
         <div class="story-text" id="story"></div>
         <section class="temperament" aria-labelledby="temperament-heading">
           <h3 id="temperament-heading">이 인물의 기질</h3>
-          <p id="temperament"></p>
-          <p class="under-note" id="face-note"></p>
+          <div id="cast-temperaments"></div>
         </section>
         <details class="story-details">
           <summary>소설 속 인물 설정</summary>
-          <dl class="fact-grid" id="facts"></dl>
+          <div id="facts"></div>
         </details>
         <details class="story-details">
           <summary>참고 자료</summary>
@@ -78,15 +93,6 @@
       </div>
     </section>
 
-    <section class="friend-section" id="friend-section" aria-labelledby="friend-heading" hidden>
-      <div class="friend-intro"><div><p class="section-label">또 하나의 얼굴</p><h2 id="friend-heading">친구와 같은 시대에<br>살았다면?</h2></div><p>친구의 얼굴을 더하면 두 사람이 어디서 만나 무엇을 함께 겪었는지 읽을 수 있어요.</p></div>
-      <p class="friend-notice">친구가 직접 촬영하거나 사진 사용에 동의한 경우에 진행해 주세요.</p>
-      <div id="friend-capture"></div>
-      <div class="actions">
-        <button type="button" class="button button-primary" id="write-friend" hidden>친구와의 이야기 만들기</button>
-      </div>
-      <div class="friend-result" id="friend-result" aria-live="polite" hidden></div>
-    </section>
   </main>
   <footer><span class="footer-brand">facetory</span><span>얼굴은 이야기의 소재일 뿐, 사람을 판단하는 기준이 아닙니다.</span></footer>
 

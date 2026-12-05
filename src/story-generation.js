@@ -22,16 +22,23 @@ const chapterSchema = object({
   title: string, startAge: integer, endAge: integer, paragraphs: array(string),
 });
 
+const eventProperties = { age: integer, title: string, description: string };
+const storyOpening = { title: string, character: characterSchema };
 const lifeSchema = object({
-  title: string,
-  character: characterSchema,
+  ...storyOpening,
   chapters: array(chapterSchema),
-  timeline: array(object({ age: integer, title: string, description: string })),
+  timeline: array(object(eventProperties)),
   sourceIds: array(string),
 });
 
-const friendSchema = object({
-  title: string, friendName: string, meetingAge: integer, paragraphs: array(string),
+const sharedLifeSchema = object({
+  ...storyOpening,
+  companion: characterSchema,
+  chapters: array(chapterSchema),
+  timeline: array(object({
+    ...eventProperties,
+    participants: array({ type: 'string', enum: ['character', 'companion'] }),
+  })),
   sourceIds: array(string),
 });
 
@@ -41,15 +48,17 @@ const COMMON_INSTRUCTIONS = `Facetory에 실을 한국어 역사 소설을 쓴�
 출생연도가 있으면 사건 연도는 출생연도에 만 나이를 더한 값이다. 기준 연도 이후의 일은 가상 미래다. 선사시대는 상대 나이를 쓰고 당대에 없던 화폐, 관청, 기록 장부를 넣지 않는다.
 담백한 한국어로 구체적인 행동과 사물, 서로 다른 이해관계, 끝까지 남은 결과를 보여준다. 영웅, 범죄자, 비극 등의 틀을 얼굴에 따른 필연으로 삼지 않는다. 대사와 등장인물은 새로 만든다.`;
 
-const LIFE_INSTRUCTIONS = `독립된 제목을 가진 3장짜리 소설을 완성한다. 본문만 공백 포함 2,500~3,200자를 목표로 하고, 각 장에 3~5개의 문단을 담는다. 장 제목에 장 번호를 넣지 않는다.
-1장은 초년의 장소, 배움과 중요한 관계를 장면으로 시작한다. 2장은 그 인물에게 선택지가 여럿인 갈등과 선택의 대가를 그린다. 3장은 앞의 선택이 수십 년 뒤 일과 관계에 남긴 결과를 따라간다. 끝에서 초반의 사물이나 행동이 새로운 의미로 돌아올 수 있다.
-주된 창작 단서의 기질은 시대를 바꾸어도 이어진다. 보조 단서는 인물의 선택이 복잡해지게 사용한다. 인물의 이름, 직업, 환경, 관계, 결말은 선택한 시대 자료와 장면의 인과에 맞추어 구성한다.
-연표는 4~7건이다. 0세 출생부터 마지막 나이까지 순서대로 적는다. 1장은 0세부터 시작하고 3장은 character.lastAge에 끝난다. 나이 범위가 거슬러 올라가지 않아야 한다. 연표는 본문에 나온 사건만 간결히 요약한다.
+const LIFE_RULES = `독립된 제목을 가진 3장짜리 소설을 완성한다. 본문만 공백 포함 2,500~3,200자를 목표로 하고, 각 장에 3~5개의 문단을 담는다. 장 제목에 장 번호를 넣지 않는다.
 인물 설정의 건강, 재산, 수입, 영향력, 가족과 연애 수는 본문과 맞춘다. 재산과 수입에는 시대에 가능한 단위와 시점을 사용한다. fictionalIq는 소설 밖 인물 카드용 허구의 수치이며, 본문이나 연표에는 IQ를 언급하지 않는다.`;
 
-const FRIEND_INSTRUCTIONS = `기존 일대기의 주인공과, 친구의 창작 단서를 지닌 새 가상 인물이 어디서 만나고 그 뒤에 무엇을 남겼는지 한국어 단편으로 쓴다.
-주인공의 이름과 출생지, 직업, 주요 사건은 입력의 설정을 따른다. 친구에게 다른 이름을 붙인다. 두 사람은 같은 출생 시대에 속하고, 만난 나이는 주인공이 살아 있는 나이여야 한다.
-어떤 계기로 만났고, 둘 사이의 결정이 누구에게 무엇을 돌려주거나 빼앗았는지 장면으로 보여준다. 본문은 650~1,050자, 3~5문단을 목표로 한다.`;
+const LIFE_INSTRUCTIONS = `입력의 motifs로 주인공 한 명의 삶을 쓴다.
+1장은 초년의 장소, 배움과 중요한 관계를 장면으로 시작한다. 2장은 그 인물에게 선택지가 여럿인 갈등과 선택의 대가를 그린다. 3장은 앞의 선택이 수십 년 뒤 일과 관계에 남긴 결과를 따라간다. 끝에서 초반의 사물이나 행동이 새로운 의미로 돌아올 수 있다.
+주된 창작 단서의 기질은 시대를 바꾸어도 이어진다. 보조 단서는 인물의 선택이 복잡해지게 사용한다. 인물의 이름, 직업, 환경, 관계, 결말은 선택한 시대 자료와 장면의 인과에 맞추어 구성한다.
+연표는 4~7건이다. 0세 출생부터 마지막 나이까지 순서대로 적는다. 1장은 0세부터 시작하고 3장은 character.lastAge에 끝난다. 나이 범위가 거슬러 올라가지 않아야 한다. 연표는 본문에 나온 사건만 간결히 요약한다.`;
+
+const SHARED_LIFE_INSTRUCTIONS = `입력의 motifs는 character, friendMotifs는 companion에 쓴다. 두 사람에게 서로 다른 이름을 붙이고, 두 이름을 이 한 편의 본문에서 각각 자연스럽게 사용한다. 주·보조 창작 단서는 각자의 선택과 습관으로 드러난다.
+하나의 중심 사건을 정하고 두 삶을 세 장에 걸쳐 엮는다. 1장은 둘의 성장 배경이 첫 만남으로 이어지는 과정을 그린다. 2장은 한 사람의 선택이 다른 사람의 일과 관계를 바꾸고, 다른 사람이 내린 결정도 그에게 결과를 남기는 장면을 쓴다. 3장은 둘의 결정이 말년까지 어떤 영향을 남겼는지 같은 이야기 안에서 마무리한다. 먼저 생을 마친 사람은 그가 남긴 약속이나 기억을 통해 이야기에 이어질 수 있다.
+두 인물은 같은 출생연도와 나이 기준을 공유한다. 1장은 0세부터 시작하고 3장은 둘 중 마지막으로 생을 마친 나이에 끝난다. 연표 4~7건에 출생, 두 사람이 살아서 함께 겪은 사건, 각 인물의 마지막 나이를 나이순으로 담는다. 나이가 같은 사건은 한 건으로 합칠 수 있다. participants에는 해당 사건에 살아서 직접 참여한 인물을 character 또는 companion으로 적는다.`;
 
 function hasExactly(value, keys) {
   return value !== null && typeof value === 'object' && !Array.isArray(value) &&
@@ -72,22 +81,14 @@ function validCues(value) {
     value.primary !== value.secondary && numberIn(value.variation, 0, 31);
 }
 
-function validPersonContext(person) {
-  return hasExactly(person, ['name', 'occupation', 'birthPlace', 'lastAge', 'events']) &&
-    textIn(person.name, 36) && textIn(person.occupation, 100) && textIn(person.birthPlace, 100) &&
-    numberIn(person.lastAge, 1, 115) && Array.isArray(person.events) && person.events.length <= 7 &&
-    person.events.every(event => hasExactly(event, ['age', 'title']) &&
-      numberIn(event.age, 0, person.lastAge) && textIn(event.title, 90));
-}
-
 export function storyRequest(value) {
-  const isFriend = value?.mode === 'friend';
   const keys = ['mode', 'eraId', 'cues'];
-  if (isFriend) keys.push('friendCues', 'person');
-  if (!hasExactly(value, keys) || (!isFriend && value.mode !== 'life') || !validCues(value.cues)) return null;
+  const hasFriend = value != null && Object.hasOwn(value, 'friendCues');
+  if (hasFriend) keys.push('friendCues');
+  if (!hasExactly(value, keys) || value.mode !== 'life' ||
+      !validCues(value.cues) || (hasFriend && !validCues(value.friendCues))) return null;
   const era = ERAS.find(item => item.id === value.eraId);
-  if (!era || (isFriend && (!validCues(value.friendCues) || !validPersonContext(value.person)))) return null;
-  return { ...value, era };
+  return era ? { ...value, era } : null;
 }
 
 function contextFor(cues) {
@@ -98,8 +99,8 @@ function contextFor(cues) {
 }
 
 export function storyPrompt(request, referenceYear) {
-  const isFriend = request.mode === 'friend';
-  const variation = request.cues.variation + (isFriend ? request.friendCues.variation : 0);
+  const friendCues = request.friendCues;
+  const variation = request.cues.variation + (friendCues?.variation ?? 0);
   const references = selectReferences(request.era.id, variation);
   const context = {
     era: request.era.label,
@@ -107,19 +108,19 @@ export function storyPrompt(request, referenceYear) {
     referenceYear,
     motifs: contextFor(request.cues),
     references: references.map(({ id, period, place, evidence, scene }) => ({ id, period, place, evidence, scene })),
-    ...(isFriend ? { friendMotifs: contextFor(request.friendCues), previousLife: request.person } : {}),
+    ...(friendCues ? { friendMotifs: contextFor(friendCues) } : {}),
   };
   return {
     references,
-    instructions: COMMON_INSTRUCTIONS + '\n\n' + (isFriend ? FRIEND_INSTRUCTIONS : LIFE_INSTRUCTIONS),
+    instructions: [COMMON_INSTRUCTIONS, LIFE_RULES, friendCues ? SHARED_LIFE_INSTRUCTIONS : LIFE_INSTRUCTIONS].join('\n\n'),
     input: JSON.stringify(context),
     format: {
       type: 'json_schema',
-      name: isFriend ? 'facetory_friend_story' : 'facetory_life_story',
+      name: friendCues ? 'facetory_shared_life_story' : 'facetory_life_story',
       strict: true,
-      schema: isFriend ? friendSchema : lifeSchema,
+      schema: friendCues ? sharedLifeSchema : lifeSchema,
     },
-    maxOutputTokens: isFriend ? 1700 : 5200,
+    maxOutputTokens: 5200,
   };
 }
 
@@ -153,6 +154,18 @@ function validTimeline(timeline, lastAge) {
       textIn(event.title, 90) && textIn(event.description, 230));
 }
 
+function validSharedStory(timeline, prose, character, companion) {
+  const roles = { character, companion };
+  const participantsFit = timeline.every(({ age, participants }) =>
+    Array.isArray(participants) && participants.length >= 1 && participants.length <= 2 &&
+    new Set(participants).size === participants.length &&
+    participants.every(role => typeof role === 'string' &&
+      Object.hasOwn(roles, role) && age <= roles[role].lastAge));
+  return participantsFit && timeline.some(event => event.age > 0 && event.participants.length === 2) &&
+    Object.entries(roles).every(([role, person]) => prose.includes(person.name.trim()) &&
+      timeline.some(event => event.age === person.lastAge && event.participants.includes(role)));
+}
+
 function sourcesFor(ids, references) {
   if (!Array.isArray(ids) || ids.length < 1 || ids.length > references.length) return null;
   const sources = new Map();
@@ -176,28 +189,32 @@ export function readStory(completion, request, referenceYear, references) {
   const sources = sourcesFor(result.sourceIds, references);
   if (!sources) return null;
   const era = request.era;
+  const character = result.character;
+  const friendCues = request.friendCues;
+  const companion = friendCues ? result.companion : null;
+  if (!validProfile(character) || (friendCues &&
+      (!validProfile(companion) || character.name.trim() === companion.name.trim()))) return null;
+  const lastAge = Math.max(character.lastAge, companion?.lastAge ?? 0);
+  if (!validChapters(result.chapters, lastAge) || !validTimeline(result.timeline, lastAge)) return null;
+  const prose = result.chapters.flatMap(chapter => chapter.paragraphs).join('\n').trim();
+  if (prose.length < 2200 || prose.length > 3700 ||
+      (companion && !validSharedStory(result.timeline, prose, character, companion))) return null;
 
-  if (request.mode === 'friend') {
-    if (!textIn(result.friendName, 36) || result.friendName === request.person.name ||
-        !numberIn(result.meetingAge, 0, request.person.lastAge) || !validParagraphs(result.paragraphs)) return null;
-    const length = result.paragraphs.join('\n').trim().length;
-    if (length < 480 || length > 1500) return null;
-    return {
-      title: result.title, friendName: result.friendName, paragraphs: result.paragraphs, sources,
-      meeting: timelineDate(era, result.meetingAge, referenceYear).label,
-    };
-  }
-
-  const profile = result.character;
-  if (!validProfile(profile) || !validChapters(result.chapters, profile.lastAge) ||
-      !validTimeline(result.timeline, profile.lastAge)) return null;
-  const storyLength = result.chapters.flatMap(chapter => chapter.paragraphs).join('\n').trim().length;
-  if (storyLength < 2200 || storyLength > 3700) return null;
   return {
-    title: result.title, character: profile, eraId: era.id, eraLabel: era.label, storyLength,
+    title: result.title, character, eraId: era.id, eraLabel: era.label, storyLength: prose.length,
     chapters: result.chapters, sources,
     temperament: MOTIFS[request.cues.primary].temperament,
     motif: MOTIFS[request.cues.primary].image,
-    timeline: result.timeline.map(event => ({ ...event, ...timelineDate(era, event.age, referenceYear) })),
+    ...(companion ? {
+      companion,
+      companionTemperament: MOTIFS[friendCues.primary].temperament,
+      companionMotif: MOTIFS[friendCues.primary].image,
+    } : {}),
+    timeline: result.timeline.map(({ age, title, description, participants }) => ({
+      age, title, description, ...timelineDate(era, age, referenceYear),
+      ...(companion ? {
+        participants: participants.map(role => role === 'character' ? character.name : companion.name),
+      } : {}),
+    })),
   };
 }

@@ -8,6 +8,10 @@ import { storyPrompt, storyRequest } from '../src/story-generation.js';
 const mockKey = 'test-api-key';
 const cues = faceInspiration({ eyeRatio: 0.32, mouthRatio: 0.38, jawRatio: 0.73 }).cues;
 const input = { mode: 'life', eraId: 'empire', cues };
+const sharedInput = {
+  ...input,
+  friendCues: faceInspiration({ eyeRatio: 0.20, mouthRatio: 0.47, jawRatio: 0.83 }).cues,
+};
 
 const passage = '그는 새벽에 가게 문을 밀었다. 어젯밤에 놓고 간 책의 모서리에 물이 들었다. 마른 종이를 두 장 대고는 옆집 아이를 불렀다. 그는 내일 들를 손님의 이름부터 작은 공책에 적어 두었다. ';
 const paragraph = passage.repeat(3).trim();
@@ -45,6 +49,24 @@ function lifeFixture(sourceId) {
     timeline: events.map(event => ({ ...event })),
     sourceIds: [sourceId],
   };
+}
+
+function sharedFixture(sourceId) {
+  const life = lifeFixture(sourceId);
+  life.companion = { ...hero, name: '최은솔', occupation: '서점 일꾼', lastAge: 74 };
+  life.chapters[0].paragraphs[0] += ' 이연호가 건넨 책을 최은솔은 진열대 가장 잘 보이는 곳에 놓았다.';
+  life.chapters[1].paragraphs[0] += ' 최은솔은 폐업을 고민하던 이연호에게 책을 맡겼다. 두 사람은 책을 팔아 일꾼들에게 줄 품삯을 마련했다.';
+  life.chapters[2].paragraphs[0] += ' 최은솔은 이연호를 떠나보낸 뒤에도 그날의 장부를 열어 새 일꾼에게 보여줬다.';
+  life.chapters[2].endAge = 74;
+  life.timeline = life.timeline.map(event => ({
+    ...event,
+    participants: event.age === 0 || event.age === 20 ? ['character', 'companion'] : ['character'],
+  }));
+  life.timeline.push({
+    age: 74, title: '장부를 넘기다', description: '최은솔이 생을 마치기 전 오래된 장부를 새 일꾼에게 넘겼다.',
+    participants: ['companion'],
+  });
+  return life;
 }
 
 function completedStory(result) {
@@ -111,33 +133,66 @@ test('Worker가 소설을 한 번 요청하고 실제 사료·세 장·검증된
   assert.equal(calls, 1);
 });
 
-test('친구 편은 첫 이야기의 인물과 사건을 사용하고 동일한 생애 안에서 만난다', async () => {
-  const friendCues = faceInspiration({ eyeRatio: 0.20, mouthRatio: 0.47, jawRatio: 0.83 }).cues;
-  const person = { name: hero.name, occupation: hero.occupation, birthPlace: hero.birthPlace, lastAge: hero.lastAge,
-    events: events.map(({ age, title }) => ({ age, title })) };
-  const makeFriend = (meetingAge, name = '김지안') => async (_url, init) => {
+test('두 얼굴을 한 번 보내면 두 인물의 선택이 얽힌 세 장과 공통 연표를 받는다', async () => {
+  let calls = 0;
+  const send = async (_url, init) => {
+    calls++;
     const parameters = JSON.parse(init.body);
     const context = JSON.parse(parameters.input);
-    assert.deepEqual(context.previousLife, person);
-    assert.equal(parameters.text.format.name, 'facetory_friend_story');
-    return completedStory({
-      title: '두 권 사이에', friendName: name, meetingAge,
-      paragraphs: [paragraph, paragraph, paragraph], sourceIds: context.references.slice(0, 2).map(card => card.id),
-    });
+    assert.ok(context.motifs.primary && context.friendMotifs.primary);
+    assert.equal(Object.hasOwn(context, 'previousLife'), false);
+    assert.equal(parameters.text.format.name, 'facetory_shared_life_story');
+    assert.equal(parameters.max_output_tokens, 5200);
+    return completedStory(sharedFixture(context.references[0].id));
   };
-  const create = () => request({ ...input, mode: 'friend', friendCues, person });
   const env = { OPENAI_API_KEY: mockKey };
-  const response = await handleStoryRequest(create(), env, makeFriend(20), 2026);
+  const response = await handleStoryRequest(request(sharedInput), env, send, 2026);
   assert.equal(response.status, 200);
-  assert.match((await response.json()).meeting, /1919년 · 일제강점기/);
-  assert.equal((await handleStoryRequest(create(), env, makeFriend(71), 2026)).status, 502);
-  assert.equal((await handleStoryRequest(create(), env, makeFriend(20, hero.name), 2026)).status, 502);
+  const story = await response.json();
+  assert.equal(calls, 1);
+  assert.equal(story.chapters.length, 3);
+  assert.equal(story.chapters[2].endAge, 74);
+  assert.equal(story.character.name, '이연호');
+  assert.equal(story.companion.name, '최은솔');
+  assert.ok(story.companionTemperament);
+  assert.match(story.chapters[1].paragraphs[0], /최은솔은 폐업을 고민하던 이연호/);
+  const sharedEvent = story.timeline.find(event => event.age === 20);
+  assert.deepEqual(sharedEvent.participants, ['이연호', '최은솔']);
+  assert.match(sharedEvent.label, /1919년 · 일제강점기/);
+  assert.deepEqual(story.timeline.at(-1).participants, ['최은솔']);
+});
+
+test('친구가 본문에 등장하지 않거나 두 사람의 생애가 연표에 어긋나면 오류로 처리한다', async () => {
+  const env = { OPENAI_API_KEY: mockKey };
+  for (const change of [
+    value => { delete value.companion; },
+    value => { value.companion.name = value.character.name; },
+    value => {
+      for (const chapter of value.chapters) {
+        chapter.paragraphs = chapter.paragraphs.map(text => text.replaceAll('최은솔', '그 사람'));
+      }
+    },
+    value => { value.timeline.at(-1).participants.push('character'); },
+    value => { value.timeline.find(event => event.age === 20).participants = ['character']; },
+  ]) {
+    const send = async (_url, init) => {
+      const context = JSON.parse(JSON.parse(init.body).input);
+      const fixture = sharedFixture(context.references[0].id);
+      change(fixture);
+      return completedStory(fixture);
+    };
+    const response = await handleStoryRequest(request(sharedInput), env, send, 2026);
+    assert.equal(response.status, 502);
+    assert.equal((await response.json()).error.code, 'INCOMPLETE_STORY');
+  }
 });
 
 test('지원하지 않는 입력과 준비되지 않은 서버는 OpenAI 호출 전에 처리한다', async () => {
   const fail = () => assert.fail('OpenAI를 호출하면 안 됩니다.');
   const env = { OPENAI_API_KEY: mockKey };
   assert.equal((await handleStoryRequest(request({ ...input, image: 'test' }), env, fail)).status, 400);
+  assert.equal((await handleStoryRequest(request({ ...sharedInput, mode: 'friend' }), env, fail)).status, 400);
+  assert.equal((await handleStoryRequest(request({ ...sharedInput, friendCues: null }), env, fail)).status, 400);
   assert.equal((await handleStoryRequest(request({ ...input, eraId: 'unknown' }), env, fail)).status, 400);
   assert.equal((await handleStoryRequest(request({ ...input, overflow: '한'.repeat(1400) }), env, fail)).status, 413);
   assert.equal((await handleStoryRequest(request(input, { Origin: 'https://other.example' }), env, fail)).status, 403);

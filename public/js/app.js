@@ -5,8 +5,8 @@ import { ERAS } from './eras.js';
 const $ = selector => document.querySelector(selector);
 const READY = '동의한 뒤 카메라를 켜거나 사진을 선택해 주세요.';
 const state = {
-  era: 'joseon', self: null, friend: null, busy: false,
-  stories: new Map(), friendStories: new Map(),
+  era: 'joseon', self: null, friend: null, includeFriend: false, busy: false,
+  stories: new Map(), sharedStories: new Map(),
 };
 const captures = {};
 
@@ -22,6 +22,14 @@ function scrollToElement(target) {
   target.scrollIntoView({ behavior: reduceMotion ? 'auto' : 'smooth', block: 'start' });
 }
 
+function selectedStories() {
+  return state.includeFriend ? state.sharedStories : state.stories;
+}
+
+function facesReady() {
+  return Boolean(state.self && (!state.includeFriend || state.friend));
+}
+
 function renderEras() {
   for (const era of ERAS) {
     const label = element('label', undefined, 'era-card');
@@ -32,12 +40,12 @@ function renderEras() {
     radio.checked = era.id === state.era;
     radio.addEventListener('change', () => {
       state.era = era.id;
-      if (state.self) {
-        captures.self.message(state.stories.has(era.id)
+      if (facesReady()) {
+        const capture = state.includeFriend ? captures.friend : captures.self;
+        capture.message(selectedStories().has(era.id)
           ? '이 시대의 이야기를 이미 만들었어요.'
-          : '같은 얼굴로 이 시대의 이야기를 만들 수 있어요.');
+          : '지금 얼굴 단서로 이 시대의 이야기를 만들 수 있어요.');
       }
-      captures.friend.message(state.friend ? '이 시대에 친구와의 이야기를 만들 수 있어요.' : READY);
       render();
     });
     label.append(radio, element('strong', era.label), element('p', era.description));
@@ -60,19 +68,33 @@ function sourceItems(sources) {
 function renderLife(story) {
   $('#result').hidden = !story;
   if (!story) {
-    for (const id of ['story-title', 'person-era', 'person-credit', 'timeline', 'story', 'temperament', 'face-note', 'facts', 'sources']) {
+    for (const id of ['story-title', 'person-era', 'person-credit', 'timeline', 'story', 'cast-temperaments', 'facts', 'sources']) {
       $(`#${id}`).replaceChildren();
     }
     return;
   }
 
-  const { character } = story;
+  const cast = [{
+    character: story.character, temperament: story.temperament, motif: story.motif,
+    measurement: state.self.measurement,
+  }];
+  if (story.companion) {
+    cast.push({
+      character: story.companion, temperament: story.companionTemperament, motif: story.companionMotif,
+      measurement: state.friend.measurement,
+    });
+  }
+  const shared = cast.length > 1;
+  $('#result-kind').textContent = shared ? '두 사람이 함께 살아간 일대기' : '이 얼굴로 만든 가상 인물의 일대기';
+  $('#add-friend').hidden = shared;
   $('#story-title').textContent = story.title;
   $('#person-era').textContent = story.eraLabel;
-  $('#person-credit').textContent = `${character.name} · ${character.occupation}`;
+  $('#person-credit').replaceChildren(...cast.map(({ character }) =>
+    element('p', `${character.name} · ${character.occupation}`)));
   $('#timeline').replaceChildren(...story.timeline.map(event => {
     const item = element('li', undefined, 'timeline-item');
-    item.append(element('div', event.label, 'timeline-age'), element('h4', event.title), element('p', event.description));
+    const label = event.participants ? `${event.label} · ${event.participants.join(' · ')}` : event.label;
+    item.append(element('div', label, 'timeline-age'), element('h4', event.title), element('p', event.description));
     return item;
   }));
   $('#story').replaceChildren(...story.chapters.map((chapter, i) => {
@@ -84,9 +106,22 @@ function renderLife(story) {
     return section;
   }));
 
-  const measurement = state.self.measurement;
-  $('#temperament').textContent = story.temperament;
-  $('#face-note').textContent = `광대 너비 대비 ${measurement.label} ${measurement.percent}%를 이야기에서는 ‘${story.motif}’로 표현했어요.`;
+  $('#temperament-heading').textContent = shared ? '두 인물의 기질' : '이 인물의 기질';
+  $('#cast-temperaments').replaceChildren(...cast.map(({ character, measurement, temperament, motif }) => {
+    const note = element('div', undefined, 'character-note');
+    if (shared) note.append(element('h4', character.name));
+    note.append(element('p', temperament), element('p',
+      `광대 너비 대비 ${measurement.label} ${measurement.percent}%를 이야기에서는 ‘${motif}’로 표현했어요.`, 'under-note'));
+    return note;
+  }));
+  $('#facts').replaceChildren(...cast.map(({ character }) => characterFacts(character, shared)));
+  $('#sources').replaceChildren(...sourceItems(story.sources));
+}
+
+function characterFacts(character, showName) {
+  const profile = element('div', undefined, 'character-profile');
+  if (showName) profile.append(element('h4', character.name));
+  const list = element('dl', undefined, 'fact-grid');
   const facts = [
     ['출생 환경', character.birthPlace],
     ['가족과의 관계', character.family],
@@ -98,46 +133,30 @@ function renderLife(story) {
     ['극 중 IQ', String(character.fictionalIq)],
     ['주변에 미친 영향', character.communityRole],
   ];
-  $('#facts').replaceChildren(...facts.map(([name, value]) => {
+  list.append(...facts.map(([name, value]) => {
     const item = element('div', undefined, 'fact');
     item.append(element('dt', name), element('dd', value));
     return item;
   }));
-  $('#sources').replaceChildren(...sourceItems(story.sources));
-}
-
-function renderFriend(story) {
-  const container = $('#friend-result');
-  container.hidden = !story;
-  container.replaceChildren();
-  if (!story) return;
-  const references = element('details', undefined, 'story-details');
-  const list = element('ul', undefined, 'story-sources');
-  list.append(...sourceItems(story.sources));
-  references.append(element('summary', '참고 자료'), list);
-  container.append(
-    element('h3', story.title),
-    element('p', `${story.friendName} · 처음 만난 때 ${story.meeting}`, 'under-note'),
-    ...story.paragraphs.map(paragraph => element('p', paragraph)), references,
-  );
+  profile.append(list);
+  return profile;
 }
 
 function render() {
-  const life = state.stories.get(state.era);
-  const friendStory = state.friendStories.get(state.era);
-  renderLife(life);
-  $('#friend-section').hidden = !life;
-  renderFriend(friendStory);
+  $('#include-friend').checked = state.includeFriend;
+  $('#friend-section').hidden = !state.includeFriend;
+  renderLife(selectedStories().get(state.era));
   updateControls();
 }
 
 function updateControls() {
-  $('#self-actions').hidden = !state.self;
-  $('#write-era').hidden = state.stories.has(state.era);
+  $('#story-actions').hidden = !state.self && !state.friend;
+  $('#write-era').hidden = !facesReady() || selectedStories().has(state.era);
   $('#write-era').disabled = state.busy;
+  $('#write-era').textContent = state.includeFriend ? '두 사람의 일대기 만들기' : '선택한 시대의 이야기 만들기';
+  $('#include-friend').disabled = state.busy;
+  $('#add-friend').disabled = state.busy;
   $('#reset').disabled = state.busy;
-  $('#write-friend').hidden = !state.friend || state.friendStories.has(state.era);
-  $('#write-friend').disabled = state.busy;
   for (const radio of document.querySelectorAll('input[name="era"]')) radio.disabled = state.busy;
   for (const capture of Object.values(captures)) capture.update();
 }
@@ -158,29 +177,30 @@ async function requestStory(payload) {
   return body;
 }
 
-async function writeLife() {
-  if (!state.self || state.stories.has(state.era)) return;
-  captures.self.message('선택한 시대의 자료로 세 장의 이야기를 쓰고 있어요. 잠시 기다려 주세요.');
-  const story = await requestStory({ mode: 'life', eraId: state.era, cues: state.self.cues });
-  state.stories.set(state.era, story);
-  captures.self.message('이야기가 완성됐어요. 같은 얼굴로 다른 시대도 선택할 수 있어요.');
+async function writeLife(kind) {
+  const stories = selectedStories();
+  if (!facesReady() || stories.has(state.era)) return;
+  const capture = captures[kind];
+  const shared = state.includeFriend;
+  capture.message(shared
+    ? '두 사람의 삶을 세 장의 소설 한 편으로 엮고 있어요.'
+    : '선택한 시대의 자료로 세 장의 이야기를 쓰고 있어요. 잠시 기다려 주세요.');
+  const story = await requestStory({
+    mode: 'life', eraId: state.era, cues: state.self.cues,
+    ...(shared ? { friendCues: state.friend.cues } : {}),
+  });
+  stories.set(state.era, story);
+  capture.message('이야기가 완성됐어요. 같은 얼굴로 다른 시대도 선택할 수 있어요.');
   render();
   scrollToElement($('#result'));
 }
 
-async function writeFriend() {
-  const life = state.stories.get(state.era);
-  if (!state.friend || !life || state.friendStories.has(state.era)) return;
-  captures.friend.message('두 사람이 같은 시대에서 만나는 장면을 쓰고 있어요.');
-  const { name, occupation, birthPlace, lastAge } = life.character;
-  const story = await requestStory({
-    mode: 'friend', eraId: state.era, cues: state.self.cues, friendCues: state.friend.cues,
-    person: { name, occupation, birthPlace, lastAge, events: life.timeline.map(({ age, title }) => ({ age, title })) },
-  });
-  state.friendStories.set(state.era, story);
-  captures.friend.message('두 사람의 이야기가 완성됐어요.');
+function setFriendMode(enabled) {
+  if (state.busy) return;
+  state.includeFriend = enabled;
+  if (!enabled) captures.friend.closeCamera();
+  if (enabled && state.friend) captures.friend.message('이미 넣은 친구 얼굴로 일대기를 쓸 수 있어요.');
   render();
-  scrollToElement($('#friend-result'));
 }
 
 async function run(kind, task) {
@@ -199,11 +219,12 @@ async function run(kind, task) {
 
 function clearFriend() {
   state.friend = null;
-  state.friendStories.clear();
+  state.sharedStories.clear();
 }
 
 function clearLife() {
   state.self = null;
+  state.includeFriend = false;
   state.stories.clear();
   clearFriend();
 }
@@ -211,17 +232,25 @@ function clearLife() {
 async function useFace(kind, ratios) {
   const inspiration = faceInspiration(ratios);
   if (kind === 'self') {
-    clearLife();
+    state.stories.clear();
+    state.sharedStories.clear();
     state.self = inspiration;
-    captures.friend.reset();
-    render();
-    await writeLife();
+    if (!state.includeFriend) {
+      clearFriend();
+      captures.friend.reset();
+    }
   } else {
-    clearFriend();
+    state.sharedStories.clear();
     state.friend = inspiration;
-    render();
-    await writeFriend();
   }
+  render();
+  if (facesReady()) {
+    await writeLife(kind);
+    return;
+  }
+  captures[kind].message(kind === 'self'
+    ? '친구 얼굴을 더하면 두 사람이 한 일대기에 등장해요.'
+    : '내 얼굴을 더하면 두 사람이 한 일대기에 등장해요.');
 }
 
 function makeCapture(container, kind) {
@@ -252,6 +281,7 @@ function makeCapture(container, kind) {
     consent.disabled = state.busy;
     start.disabled = state.busy || !consent.checked || !!stream;
     take.disabled = state.busy || !consent.checked || !stream;
+    take.textContent = state.includeFriend ? '정면 촬영하기' : '촬영하고 이야기 만들기';
     stop.disabled = state.busy || !stream;
     file.disabled = state.busy || !consent.checked;
   }
@@ -355,8 +385,15 @@ function makeCapture(container, kind) {
 renderEras();
 captures.self = makeCapture($('#self-capture'), 'self');
 captures.friend = makeCapture($('#friend-capture'), 'friend');
-$('#write-era').addEventListener('click', () => run('self', writeLife));
-$('#write-friend').addEventListener('click', () => run('friend', writeFriend));
+$('#include-friend').addEventListener('change', event => setFriendMode(event.target.checked));
+$('#add-friend').addEventListener('click', () => {
+  setFriendMode(true);
+  scrollToElement(selectedStories().has(state.era) ? $('#result') : $('#friend-heading'));
+});
+$('#write-era').addEventListener('click', () => {
+  const kind = state.includeFriend ? 'friend' : 'self';
+  run(kind, () => writeLife(kind));
+});
 $('#reset').addEventListener('click', () => {
   clearLife();
   for (const capture of Object.values(captures)) capture.reset();
