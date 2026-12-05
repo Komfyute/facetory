@@ -4,6 +4,8 @@ import { ERAS } from './eras.js';
 
 const $ = selector => document.querySelector(selector);
 const READY = '동의한 뒤 카메라를 켜거나 사진을 선택해 주세요.';
+// Let the worker return its own timeout error before giving up on the connection.
+const STORY_REQUEST_TIMEOUT_MS = 100_000;
 const state = {
   era: 'joseon', self: null, friend: null, includeFriend: false, busy: false,
   stories: new Map(), sharedStories: new Map(),
@@ -162,17 +164,21 @@ function updateControls() {
 }
 
 async function requestStory(payload) {
+  const signal = AbortSignal.timeout(STORY_REQUEST_TIMEOUT_MS);
   let response;
+  let body;
   try {
     response = await fetch('/api/story', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(payload),
+      signal,
     });
+    body = await response.json();
   } catch {
-    throw new Error('이야기 서버에 연결할 수 없어요. 접속 상태를 확인하고 다시 시도해 주세요.');
+    if (signal.aborted) throw new Error('이야기 생성 응답이 늦어지고 있어요. 다시 시도해 주세요.');
+    if (!response) throw new Error('이야기 서버에 연결할 수 없어요. 접속 상태를 확인하고 다시 시도해 주세요.');
   }
-  const body = await response.json().catch(() => null);
   if (!response.ok || !body) throw new Error(body?.error?.message ?? '이야기를 받지 못했어요. 다시 시도해 주세요.');
   return body;
 }
@@ -184,7 +190,7 @@ async function writeLife(kind) {
   const shared = state.includeFriend;
   capture.message(shared
     ? '두 사람의 삶을 세 장의 소설 한 편으로 엮고 있어요.'
-    : '선택한 시대의 자료로 세 장의 이야기를 쓰고 있어요. 잠시 기다려 주세요.');
+    : '선택한 시대의 자료로 세 장의 이야기를 쓰고 있어요. 잠시 기다려 주세요.', { pending: true });
   const story = await requestStory({
     mode: 'life', eraId: state.era, cues: state.self.cues,
     ...(shared ? { friendCues: state.friend.cues } : {}),
@@ -210,7 +216,7 @@ async function run(kind, task) {
   try {
     await task();
   } catch (error) {
-    captures[kind].message(error?.message || '이야기를 만들지 못했어요. 다시 시도해 주세요.', true);
+    captures[kind].message(error?.message || '이야기를 만들지 못했어요. 다시 시도해 주세요.', { error: true });
   } finally {
     state.busy = false;
     updateControls();
@@ -272,9 +278,17 @@ function makeCapture(container, kind) {
   const status = container.querySelector('.status');
   let stream = null;
 
-  function message(text, error = false) {
+  function message(text, { error = false, pending = false } = {}) {
     status.textContent = text;
     status.classList.toggle('error', error);
+    status.classList.toggle('pending', pending);
+  }
+
+  function readFace(source) {
+    message('얼굴 인식 모델을 불러오고 있어요. 처음에는 시간이 걸릴 수 있어요.', { pending: true });
+    return analyzeFace(source, () => {
+      message('정면 얼굴에서 이야기의 단서를 찾고 있어요.', { pending: true });
+    });
   }
 
   function update() {
@@ -321,7 +335,7 @@ function makeCapture(container, kind) {
   start.addEventListener('click', () => run(kind, async () => {
     if (!consent.checked) return;
     for (const capture of Object.values(captures)) capture.closeCamera();
-    message('카메라를 시작하고 있어요. 브라우저의 권한 요청을 확인해 주세요.');
+    message('카메라를 시작하고 있어요. 브라우저의 권한 요청을 확인해 주세요.', { pending: true });
     stream = await startCamera(video);
     video.hidden = false;
     guide.hidden = false;
@@ -344,10 +358,9 @@ function makeCapture(container, kind) {
     if (!context) throw new Error('카메라 화면을 읽지 못했어요. 사진을 선택해 주세요.');
     context.drawImage(video, 0, 0);
     closeCamera();
-    message('정면 얼굴에서 이야기의 단서를 찾고 있어요.');
     let ratios;
     try {
-      ratios = await analyzeFace(frame);
+      ratios = await readFace(frame);
     } finally {
       frame.width = frame.height = 0;
     }
@@ -358,7 +371,7 @@ function makeCapture(container, kind) {
     const selected = file.files?.[0];
     if (!selected || !consent.checked) return;
     closeCamera();
-    message('정면 얼굴에서 이야기의 단서를 찾고 있어요.');
+    message('선택한 사진을 읽고 있어요.', { pending: true });
     const url = URL.createObjectURL(selected);
     const image = new Image();
     let ratios;
@@ -369,7 +382,7 @@ function makeCapture(container, kind) {
       } catch {
         throw new Error('사진을 읽지 못했어요. 다른 이미지를 선택해 주세요.');
       }
-      ratios = await analyzeFace(image);
+      ratios = await readFace(image);
     } finally {
       URL.revokeObjectURL(url);
       image.removeAttribute('src');
