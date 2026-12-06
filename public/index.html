@@ -21,8 +21,8 @@
         <h1 id="intro-title">한 얼굴,<br>다섯 개의 삶.</h1>
       </div>
       <div class="hero-copy">
-        <p>시대를 고르고 얼굴을 비춰 주세요. 같은 얼굴에서 출발해도, 살아가는 시대에 따라 이야기는 달라집니다.</p>
-        <p class="fiction-note">이 서비스의 인물과 수치는 모두 허구입니다. 얼굴로 실제 사람의 성격, 능력, 건강이나 미래를 판단할 수 없습니다.</p>
+        <p>시대를 고르고 정면 얼굴을 비춰 주세요. 그 시대를 사는 가상 인물의 일대기를 세 장의 소설로 읽을 수 있어요.</p>
+        <p class="fiction-note">얼굴에서 가져온 단서와 역사 자료로 쓴 소설이에요. 등장인물과 개인의 운명은 창작입니다.</p>
       </div>
     </section>
 
@@ -36,40 +36,75 @@
       <section class="capture-section" aria-labelledby="capture-heading">
         <div class="section-heading"><div><p class="section-label">이제, 이야기의 소재를</p><h2 id="capture-heading">얼굴을 보여 주세요</h2></div></div>
         <p class="section-intro">밝은 곳에서 얼굴 하나가 잘 보이는 정면 사진을 준비해 주세요.</p>
+        <label class="friend-switch"><input type="checkbox" id="include-friend" aria-controls="friend-section"> 친구와 함께 쓰기</label>
         <div id="self-capture"></div>
         <details class="privacy-details">
           <summary>사진은 어떻게 처리하나요?</summary>
-          <p>사진과 얼굴 비율은 이 브라우저에서만 처리하며 서버에 전송하거나 저장하지 않습니다. 얼굴 비율은 페이지를 닫거나 처음부터 시작하면 사라집니다.</p>
+          <p>브라우저가 사진과 얼굴 비율을 처리해 창작 단서를 고릅니다. 서버에는 창작 단서와 선택한 시대가 전달됩니다. 단서와 이야기 결과는 지금 열린 페이지에서 다시 읽을 수 있어요.</p>
           <p>얼굴 인식 코드와 모델을 불러올 때 외부 서버(jsDelivr, Google)에 접속합니다.</p>
         </details>
       </section>
     </div>
 
-    <section class="result" id="result" aria-labelledby="result-heading" hidden>
-      <div class="result-topline"><span>이 얼굴로 만든 가상 인물의 일대기</span><a href="#era-heading">시대 바꾸기</a></div>
-      <header class="result-header"><div><span class="result-tag" id="person-era"></span><h2 id="result-heading"><span class="visually-hidden">가상 인물 </span><span id="person-name"></span></h2><p id="person-occupation"></p></div><p class="result-explainer">다른 시대에도 이어지는 기질을 가지고<br>이곳에서 태어난 한 사람의 이야기입니다.</p></header>
-      <h3 class="facts-heading">인물에 관하여</h3>
-      <dl class="fact-grid" id="facts"></dl>
-      <div class="result-columns">
-        <section aria-labelledby="timeline-heading"><h3 id="timeline-heading">삶의 발자취</h3><p class="under-note">출생부터 마지막까지의 주요 장면</p><ol class="timeline" id="timeline"></ol></section>
-        <section aria-labelledby="story-heading"><h3 id="story-heading">한 편의 일대기</h3><div class="story-text" id="story"></div></section>
+    <section class="friend-section" id="friend-section" aria-labelledby="friend-heading" hidden>
+      <div class="friend-intro">
+        <h2 id="friend-heading">친구 얼굴을 더해 주세요</h2>
+        <p>두 얼굴이 준비되면 두 사람이 같은 시대에서 만나 서로의 삶을 바꾸는 일대기를 만들어요.</p>
       </div>
-      <div class="result-actions"><button type="button" class="button button-quiet" id="reset">처음부터 시작하기</button></div>
+      <div id="friend-capture"></div>
     </section>
 
-    <section class="friend-section" id="friend-section" aria-labelledby="friend-heading" hidden>
-      <div class="friend-intro"><div><p class="section-label">또 하나의 얼굴</p><h2 id="friend-heading">친구와 같은 시대에<br>살았다면?</h2></div><p>친구의 얼굴을 더하면 두 사람이 어디서 만나 무엇을 함께 겪었는지 읽을 수 있어요.</p></div>
-      <p class="friend-notice">친구가 직접 촬영하거나 사진 사용에 동의한 경우에만 진행해 주세요. 사진과 얼굴 비율은 서버에 전송하거나 저장하지 않습니다.</p>
-      <div id="friend-capture"></div>
-      <div class="friend-result" id="friend-result" aria-live="polite" hidden></div>
+    <div class="actions story-actions" id="story-actions" hidden>
+      <button type="button" class="button button-primary" id="write-era">선택한 시대의 이야기 만들기</button>
+      <button type="button" class="button button-quiet" id="reset">처음부터 시작하기</button>
+    </div>
+
+    <section class="result" id="result" aria-labelledby="story-title" hidden>
+      <div class="result-topline">
+        <span id="result-kind"></span>
+        <div class="result-links">
+          <button type="button" class="button button-quiet" id="add-friend" hidden>친구 넣어 다시 쓰기</button>
+          <a href="#era-heading">시대 바꾸기</a>
+        </div>
+      </div>
+      <div class="reader">
+        <header class="result-header">
+          <span class="result-tag" id="person-era"></span>
+          <h2 id="story-title"></h2>
+          <div class="person-credit" id="person-credit"></div>
+        </header>
+        <details class="story-details">
+          <summary>생애 연표</summary>
+          <ol class="timeline" id="timeline"></ol>
+        </details>
+        <div class="story-text" id="story"></div>
+        <section class="temperament" aria-labelledby="temperament-heading">
+          <h3 id="temperament-heading">이 인물의 기질</h3>
+          <div id="cast-temperaments"></div>
+        </section>
+        <details class="story-details">
+          <summary>소설 속 인물 설정</summary>
+          <div id="facts"></div>
+        </details>
+        <details class="story-details">
+          <summary>참고 자료</summary>
+          <ul class="story-sources" id="sources"></ul>
+        </details>
+      </div>
     </section>
+
   </main>
   <footer><span class="footer-brand">facetory</span><span>얼굴은 이야기의 소재일 뿐, 사람을 판단하는 기준이 아닙니다.</span></footer>
 
   <template id="capture-template">
     <div class="capture-grid">
       <div class="capture-card camera-card">
-        <div class="camera-frame"><video autoplay playsinline muted hidden></video><div class="camera-placeholder"><span class="camera-symbol" aria-hidden="true"></span><span>카메라를 켜면<br>여기에 화면이 나타나요.</span></div></div>
+        <div class="camera-frame">
+          <video autoplay playsinline muted hidden></video>
+          <span class="camera-guide" aria-hidden="true" hidden></span>
+          <div class="camera-placeholder"><span class="camera-symbol" aria-hidden="true"></span><span>카메라를 켜면<br>여기에 화면이 나타나요.</span></div>
+        </div>
+        <p class="status" role="status" aria-live="polite">동의한 뒤 카메라를 켜거나 사진을 선택해 주세요.</p>
         <div class="actions"><button type="button" class="button button-primary" data-action="start">카메라 켜기</button><button type="button" class="button button-primary" data-action="capture" disabled>촬영하고 이야기 만들기</button><button type="button" class="button button-quiet" data-action="stop" disabled>카메라 끄기</button></div>
       </div>
       <div class="capture-card upload-card">
@@ -77,7 +112,6 @@
         <label class="file-input-label">사진 선택 <input type="file" accept="image/*" data-action="file"></label>
       </div>
     </div>
-    <p class="status" role="status" aria-live="polite">동의한 뒤 카메라를 켜거나 사진을 선택해 주세요.</p>
   </template>
 </body>
 </html>

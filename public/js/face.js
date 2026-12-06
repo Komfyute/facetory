@@ -4,6 +4,7 @@ const WASM_URL =
     "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.21/wasm";
 const MODEL_URL =
     "https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task";
+const MODEL_LOAD_TIMEOUT_MS = 45_000;
 
 let landmarkerPromise;
 const cameraVideos = new WeakMap();
@@ -14,25 +15,49 @@ function faceError(code, message, cause) {
     return error;
 }
 
-async function getLandmarker() {
+async function initializeLandmarker(signal) {
+    const { FaceLandmarker, FilesetResolver } = await import(VISION_URL);
+    signal.throwIfAborted();
+    const vision = await FilesetResolver.forVisionTasks(WASM_URL);
+    signal.throwIfAborted();
+    const landmarker = await FaceLandmarker.createFromOptions(vision, {
+        baseOptions: { modelAssetPath: MODEL_URL },
+        runningMode: "IMAGE",
+        // A limit of one would make multiple faces indistinguishable from one.
+        numFaces: 2,
+    });
+    if (signal.aborted) {
+        landmarker.close();
+        throw signal.reason;
+    }
+    return landmarker;
+}
+
+function getLandmarker() {
     if (!landmarkerPromise) {
-        landmarkerPromise = (async () => {
-            const { FaceLandmarker, FilesetResolver } = await import(VISION_URL);
-            const vision = await FilesetResolver.forVisionTasks(WASM_URL);
-            return FaceLandmarker.createFromOptions(vision, {
-                baseOptions: { modelAssetPath: MODEL_URL },
-                runningMode: "IMAGE",
-                // A limit of one would make multiple faces indistinguishable from one.
-                numFaces: 2,
-            });
-        })().catch((cause) => {
-            landmarkerPromise = undefined;
-            throw faceError(
-                "MODEL_LOAD_FAILED",
-                "얼굴 인식 모델을 불러오지 못했습니다. 네트워크 연결을 확인하고 다시 시도해 주세요.",
-                cause,
-            );
+        const controller = new AbortController();
+        let timer;
+        const deadline = new Promise((_, reject) => {
+            timer = setTimeout(() => {
+                const error = faceError(
+                    "MODEL_LOAD_TIMEOUT",
+                    "얼굴 인식 모델을 불러오는 데 시간이 오래 걸려요. 인터넷 연결을 확인하고 다시 시도해 주세요.",
+                );
+                controller.abort(error);
+                reject(error);
+            }, MODEL_LOAD_TIMEOUT_MS);
         });
+        landmarkerPromise = Promise.race([initializeLandmarker(controller.signal), deadline])
+            .catch((cause) => {
+                landmarkerPromise = undefined;
+                if (controller.signal.aborted) throw controller.signal.reason;
+                throw faceError(
+                    "MODEL_LOAD_FAILED",
+                    "얼굴 인식 모델을 불러오지 못했어요. 인터넷 연결을 확인하고 다시 시도해 주세요.",
+                    cause,
+                );
+            })
+            .finally(() => clearTimeout(timer));
     }
     return landmarkerPromise;
 }
@@ -110,10 +135,11 @@ function distance(landmarks, a, b, width, height) {
     return Math.hypot((first.x - second.x) * width, (first.y - second.y) * height);
 }
 
-export async function analyzeFace(imageSource) {
+export async function analyzeFace(imageSource, onModelReady) {
     sourceSize(imageSource);
     const landmarker = await getLandmarker();
     const { width, height } = sourceSize(imageSource);
+    onModelReady?.();
     let result;
     try {
         result = landmarker.detect(imageSource);
