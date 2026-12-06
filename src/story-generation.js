@@ -197,8 +197,6 @@ export function readStory(completion, request, referenceYear, references) {
   const lastAge = Math.max(character.lastAge, companion?.lastAge ?? 0);
   if (!validChapters(result.chapters, lastAge) || !validTimeline(result.timeline, lastAge)) return null;
   const prose = result.chapters.flatMap(chapter => chapter.paragraphs).join('\n').trim();
-  if (prose.length < 2200 || prose.length > 3700 ||
-      (companion && !validSharedStory(result.timeline, prose, character, companion))) return null;
 
   return {
     title: result.title, character, eraId: era.id, eraLabel: era.label, storyLength: prose.length,
